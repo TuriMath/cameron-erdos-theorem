@@ -4,6 +4,9 @@ import Theorems.CameronErdos.B
 import Theorems.CameronErdos.Equiv
 import Theorems.CameronErdos.Lemmas.FourierCounting
 import Theorems.CameronErdos.Lemmas.Reduction
+import Theorems.CameronErdos.Lemmas.Kneser.MulStab
+import Theorems.CameronErdos.Lemmas.Kneser.Kneser
+import Theorems.CameronErdos.Lemmas.KneserIndexTwo
 import Theorems.CameronErdos.Lemmas.LargeSpectrum
 import Theorems.CameronErdos.Lemmas.GranularFourier
 import Theorems.CameronErdos.Lemmas.GranularCells
