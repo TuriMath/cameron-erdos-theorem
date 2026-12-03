@@ -223,4 +223,183 @@ theorem count_le_sum (N lo : ℕ) (h2 : 2 * lo ≤ N) (h3 : N + 1 ≤ 3 * lo) :
     _ ≤ ∑ L ∈ (Icc lo hi).powerset, 2 ^ lo * wt N L := sum_le_sum hfiber
     _ = _ := by rw [mul_sum]
 
+/-! ### The final summation -/
+
+theorem geom_two_le (n : ℕ) : ∑ i ∈ range n, (2 : ℝ) ^ i ≤ 2 ^ n := by
+  induction n with
+  | zero => simp
+  | succ n ih => rw [sum_range_succ, pow_succ]; linarith
+
+theorem sum_k_xk_le {x : ℝ} (h0 : 0 ≤ x) (h1 : x ≤ 24 / 25) (n : ℕ) :
+    ∑ k ∈ range n, (k : ℝ) * x ^ k ≤ 600 := by
+  have hx : ‖x‖ < 1 := by rw [Real.norm_of_nonneg h0]; linarith
+  have hs := hasSum_coe_mul_geometric_of_norm_lt_one hx
+  have hle := sum_le_hasSum (range n) (fun i _ => by positivity) hs
+  refine hle.trans ?_
+  have hpos : 0 < (1 - x) ^ 2 := by nlinarith
+  rw [div_le_iff₀ hpos]
+  nlinarith
+
+theorem sqrt_facts : (1 : ℝ) ≤ Real.sqrt 2 ∧ Real.sqrt 2 ≤ 2 ∧ (25 / 18 : ℝ) ≤ Real.sqrt 2 := by
+  refine ⟨?_, ?_, ?_⟩
+  · rw [show (1 : ℝ) = Real.sqrt 1 by simp]; exact Real.sqrt_le_sqrt (by norm_num)
+  · rw [Real.sqrt_le_left (by norm_num)]; norm_num
+  · apply Real.le_sqrt_of_sq_le; norm_num
+
+theorem two_pow_le (b N : ℕ) (h : 2 * b ≤ N) : (2 : ℝ) ^ b ≤ Real.sqrt 2 ^ N := by
+  obtain ⟨h1, _, _⟩ := sqrt_facts
+  have : (2 : ℝ) ^ b = Real.sqrt 2 ^ (2 * b) := by
+    rw [pow_mul, Real.sq_sqrt (by norm_num)]
+  rw [this]
+  exact pow_le_pow_right₀ h1 h
+
+theorem total_bound (N lo : ℕ) (h2 : 2 * lo ≤ N) (h3 : N + 1 ≤ 3 * lo) :
+    (2 : ℝ) ^ lo * ∑ L ∈ (Icc lo (N - lo)).powerset, wt N L ≤ 1000 * Real.sqrt 2 ^ N := by
+  classical
+  obtain ⟨hs1, hs2, hs3⟩ := sqrt_facts
+  set r := Real.sqrt 2 with hr
+  set hi := N - lo with hhi
+  have hrpos : 0 < r := by linarith
+  have hrN : 0 < r ^ N := by positivity
+  have hsplit := sum_powerset_Icc (wt N) hi (hi + 1 - lo) lo rfl
+  have hw0 : wt N ∅ = 1 := by simp [wt]
+  -- per-b bound
+  set C : ℕ → ℝ := fun b => if 2 * b ≤ N then 2 ^ b * (1 + ((N - 2 * b : ℕ) : ℝ) * (4 / 3 : ℝ) ^ (N - 2 * b))
+      else 2 ^ (N - b) with hC
+  have hper : ∀ b ∈ Icc lo hi,
+      (2 : ℝ) ^ lo * ∑ R ∈ (Icc (b + 1) hi).powerset, wt N (insert b R) ≤ C b := by
+    intro b hb
+    have hb' := mem_Icc.1 hb
+    by_cases hb2 : 2 * b ≤ N
+    · have := per_b N lo b hb'.1 hb2
+      rw [hC]; simp only [if_pos hb2]
+      calc _ ≤ (2 : ℝ) ^ lo * (2 ^ (b - lo) * (1 + ((N - 2 * b : ℕ) : ℝ) * (4 / 3 : ℝ) ^ (N - 2 * b))) :=
+            mul_le_mul_of_nonneg_left this (by positivity)
+        _ = _ := by rw [← mul_assoc, ← pow_add]; congr 2; omega
+    · rw [hC]; simp only [if_neg hb2]
+      have hle : ∑ R ∈ (Icc (b + 1) hi).powerset, wt N (insert b R)
+          ≤ ∑ R ∈ (Icc (b + 1) hi).powerset, (1 : ℝ) := sum_le_sum (fun R _ => wt_le_one _ _)
+      rw [sum_const, card_powerset, nsmul_eq_mul, mul_one] at hle
+      have hcc : (Icc (b + 1) hi).card = hi - b := by rw [Nat.card_Icc]; omega
+      rw [hcc] at hle
+      calc _ ≤ (2 : ℝ) ^ lo * (2 ^ (hi - b) : ℕ) := by
+            apply mul_le_mul_of_nonneg_left _ (by positivity); exact_mod_cast hle
+        _ = _ := by push_cast; rw [← pow_add]; congr 1; omega
+  have hmain : (2 : ℝ) ^ lo * ∑ L ∈ (Icc lo hi).powerset, wt N L ≤ 2 ^ lo + ∑ b ∈ Icc lo hi, C b := by
+    rw [hsplit, hw0, mul_add, mul_one, mul_sum]
+    exact add_le_add_right (sum_le_sum hper) _
+  -- split the sum of `C`
+  set S1 := (Icc lo hi).filter (fun b => 2 * b ≤ N) with hS1
+  set S2 := (Icc lo hi).filter (fun b => ¬ (2 * b ≤ N)) with hS2
+  have hCsplit : ∑ b ∈ Icc lo hi, C b
+      = ∑ b ∈ S1, 2 ^ b * (1 + ((N - 2 * b : ℕ) : ℝ) * (4 / 3 : ℝ) ^ (N - 2 * b))
+        + ∑ b ∈ S2, (2 : ℝ) ^ (N - b) := by
+    rw [hC, sum_ite]
+  set x : ℝ := (4 / 3) / r with hx
+  have hx0 : 0 ≤ x := by positivity
+  have hx1 : x ≤ 24 / 25 := by
+    rw [hx, div_le_iff₀ hrpos]
+    nlinarith
+  -- part A1
+  have hA1 : ∑ b ∈ S1, (2 : ℝ) ^ b ≤ 2 * r ^ N := by
+    have hsub : S1 ⊆ range (N / 2 + 1) := by
+      intro b hb
+      simp only [hS1, mem_filter] at hb
+      simp only [mem_range]; omega
+    calc ∑ b ∈ S1, (2 : ℝ) ^ b ≤ ∑ b ∈ range (N / 2 + 1), (2 : ℝ) ^ b :=
+          sum_le_sum_of_subset_of_nonneg hsub (fun _ _ _ => by positivity)
+      _ ≤ 2 ^ (N / 2 + 1) := geom_two_le _
+      _ = 2 * 2 ^ (N / 2) := by ring
+      _ ≤ 2 * r ^ N := by
+          have := two_pow_le (N / 2) N (by omega)
+          linarith
+  -- part A2
+  have hterm : ∀ b ∈ S1, (2 : ℝ) ^ b * (((N - 2 * b : ℕ) : ℝ) * (4 / 3 : ℝ) ^ (N - 2 * b))
+      = r ^ N * (((N - 2 * b : ℕ) : ℝ) * x ^ (N - 2 * b)) := by
+    intro b hb
+    simp only [hS1, mem_filter] at hb
+    obtain ⟨k, hk⟩ : ∃ k, N = 2 * b + k := ⟨N - 2 * b, by omega⟩
+    have hk' : N - 2 * b = k := by omega
+    have hxk : x ^ k = (4 / 3 : ℝ) ^ k / r ^ k := by rw [hx, div_pow]
+    rw [hk', hk, pow_add, hxk, show (2 : ℝ) ^ b = r ^ (2 * b) by
+      rw [pow_mul, hr, Real.sq_sqrt (by norm_num)]]
+    have : r ^ k ≠ 0 := by positivity
+    field_simp
+  have hA2 : ∑ b ∈ S1, (2 : ℝ) ^ b * (((N - 2 * b : ℕ) : ℝ) * (4 / 3 : ℝ) ^ (N - 2 * b))
+      ≤ 600 * r ^ N := by
+    rw [sum_congr rfl hterm, ← mul_sum]
+    have hinj : Set.InjOn (fun b => N - 2 * b) (S1 : Set ℕ) := by
+      intro a ha b hb hab
+      simp only [hS1, coe_filter, mem_filter, Set.mem_setOf_eq] at ha hb
+      simp only at hab
+      omega
+    have himg : ∑ b ∈ S1, (((N - 2 * b : ℕ) : ℝ) * x ^ (N - 2 * b))
+        = ∑ k ∈ S1.image (fun b => N - 2 * b), ((k : ℝ) * x ^ k) :=
+      (sum_image (f := fun k : ℕ => (k : ℝ) * x ^ k) hinj).symm
+    have hsub : S1.image (fun b => N - 2 * b) ⊆ range (N + 1) := by
+      intro k hk
+      simp only [mem_image] at hk
+      obtain ⟨b, _, rfl⟩ := hk
+      simp only [mem_range]; omega
+    have := calc ∑ k ∈ S1.image (fun b => N - 2 * b), ((k : ℝ) * x ^ k)
+          ≤ ∑ k ∈ range (N + 1), ((k : ℝ) * x ^ k) :=
+            sum_le_sum_of_subset_of_nonneg hsub (fun _ _ _ => by positivity)
+      _ ≤ 600 := sum_k_xk_le hx0 hx1 _
+    rw [himg]
+    nlinarith
+  -- part B
+  have hB : ∑ b ∈ S2, (2 : ℝ) ^ (N - b) ≤ 2 * r ^ N := by
+    have hinj : Set.InjOn (fun b => N - b) (S2 : Set ℕ) := by
+      intro a ha b hb hab
+      simp only [hS2, coe_filter, mem_filter, mem_Icc, Set.mem_setOf_eq] at ha hb
+      simp only at hab
+      omega
+    have himg : ∑ b ∈ S2, (2 : ℝ) ^ (N - b) = ∑ j ∈ S2.image (fun b => N - b), (2 : ℝ) ^ j :=
+      (sum_image hinj).symm
+    have hsub : S2.image (fun b => N - b) ⊆ range ((N + 1) / 2) := by
+      intro k hk
+      simp only [mem_image] at hk
+      obtain ⟨b, hb, rfl⟩ := hk
+      simp only [hS2, mem_filter, mem_Icc] at hb
+      simp only [mem_range]; omega
+    rw [himg]
+    calc _ ≤ ∑ j ∈ range ((N + 1) / 2), (2 : ℝ) ^ j :=
+          sum_le_sum_of_subset_of_nonneg hsub (fun _ _ _ => by positivity)
+      _ ≤ 2 ^ ((N + 1) / 2) := geom_two_le _
+      _ ≤ r ^ (N + 1) := two_pow_le _ _ (by omega)
+      _ = r * r ^ N := by ring
+      _ ≤ 2 * r ^ N := by nlinarith
+  have hA : ∑ b ∈ S1, (2 : ℝ) ^ b * (1 + ((N - 2 * b : ℕ) : ℝ) * (4 / 3 : ℝ) ^ (N - 2 * b))
+      ≤ 602 * r ^ N := by
+    have : ∀ b ∈ S1, (2 : ℝ) ^ b * (1 + ((N - 2 * b : ℕ) : ℝ) * (4 / 3 : ℝ) ^ (N - 2 * b))
+        = (2 : ℝ) ^ b + (2 : ℝ) ^ b * (((N - 2 * b : ℕ) : ℝ) * (4 / 3 : ℝ) ^ (N - 2 * b)) :=
+      fun b _ => by ring
+    rw [sum_congr rfl this, sum_add_distrib]
+    linarith
+  have hlo : (2 : ℝ) ^ lo ≤ r ^ N := two_pow_le lo N h2
+  calc _ ≤ _ := hmain
+    _ ≤ 1000 * r ^ N := by rw [hCsplit]; linarith
+
+/-- **Lemma 5D.**  The number of sum-free subsets of `[lo, N]`, `N + 1 ≤ 3 lo` (in particular
+of `{⌈(N+1)/3⌉, …, N}`), is at most `1000 · (√2)^N`. -/
+theorem upper_third_count (N lo : ℕ) (h3 : N + 1 ≤ 3 * lo) :
+    (((Icc lo N).powerset.filter A.SumFree).card : ℝ) ≤ 1000 * Real.sqrt 2 ^ N := by
+  obtain ⟨hs1, hs2, _⟩ := sqrt_facts
+  by_cases h2 : 2 * lo ≤ N
+  · exact (count_le_sum N lo h2 h3).trans (total_bound N lo h2 h3)
+  · have hc : ((Icc lo N).powerset.filter A.SumFree).card ≤ 2 ^ (N + 1 - lo) := by
+      refine (card_filter_le _ _).trans ?_
+      rw [card_powerset, Nat.card_Icc]
+    have h1 : (((Icc lo N).powerset.filter A.SumFree).card : ℝ) ≤ (2 : ℝ) ^ (N + 1 - lo) := by
+      exact_mod_cast hc
+    have h4 : (2 : ℝ) ^ (N + 1 - lo) ≤ Real.sqrt 2 ^ (N + 1) := by
+      have : (2 : ℝ) ^ (N + 1 - lo) = Real.sqrt 2 ^ (2 * (N + 1 - lo)) := by
+        rw [pow_mul, Real.sq_sqrt (by norm_num)]
+      rw [this]
+      exact pow_le_pow_right₀ hs1 (by omega)
+    have hpos : 0 < Real.sqrt 2 ^ N := by positivity
+    have : Real.sqrt 2 ^ (N + 1) ≤ 2 * Real.sqrt 2 ^ N := by
+      rw [pow_succ]; nlinarith
+    linarith
+
 end TuriMath.CameronErdos.Lemmas.UpperThird
