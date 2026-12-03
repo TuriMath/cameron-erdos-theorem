@@ -17,3 +17,9 @@ import Theorems.CameronErdos.Lemmas.GranularFamily
 import Theorems.CameronErdos.Lemmas.GranularAsymptotics
 import Theorems.CameronErdos.Lemmas.Containers
 import Theorems.CameronErdos.Lemmas.PairCounting
+import Theorems.CameronErdos.Lemmas.Prop7.Popular
+import Theorems.CameronErdos.Lemmas.Prop7.LLS
+import Theorems.CameronErdos.Lemmas.Prop7.Project
+import Theorems.CameronErdos.Lemmas.Prop7.Small
+import Theorems.CameronErdos.Lemmas.Prop7.Endpoints
+import Theorems.CameronErdos.Lemmas.Prop7.Main
