@@ -1,1 +1,4 @@
 # sha256  path. Statements locked after their A<->B PR merged. Lines are only ever added (scripts/gate.py, check 6).
+07199c7b03fca134ca4277d03f055f7daafe8926a56bb92ba0537c2507007ef4  Theorems/CameronErdos/A.lean
+668f2c582957b8b59df6102512849d25dbe4cac08c618e1ae74fbe113aa23dec  Theorems/CameronErdos/B.lean
+dd89fe1e9ca81fae15f3549e7c643bc874eec5cc83be7e54c8a2f93e89df1d95  Theorems/CameronErdos/Equiv.lean
