@@ -419,4 +419,237 @@ lemma exists_K {M : ℕ} (hM : 0 < M) {S : Finset ℕ} (hS : S ⊆ Finset.range 
     mul_le_mul_of_nonneg_right hcon hM'.le
   linarith
 
+
+lemma card_le_of_val_mem {X : Finset (ZMod p)} {lo c : ℕ}
+    (h : ∀ z ∈ X, lo ≤ z.val ∧ z.val < lo + c) : X.card ≤ c := by
+  classical
+  have : X.card ≤ (Finset.Ico lo (lo + c)).card := by
+    refine Finset.card_le_card_of_injOn (fun z => z.val) ?_ ?_
+    · intro z hz; rw [Finset.mem_coe, Finset.mem_Ico]; exact h z hz
+    · intro a _ b _ hab; exact ZMod.val_injective p hab
+  simpa using this
+
+/-- Elements of `A ∩ I_k` at distance `≥ c` above the bottom of the cell. -/
+lemma zset0 {M D : ℕ} (hM : 0 < M) (hD1 : D * M ≤ p) (hD2 : p < (D + 1) * M) {k : ℕ}
+    (A : Finset (ZMod p)) (c : ℕ) :
+    ∃ Z ⊆ A, (∀ z ∈ Z, z ∈ cell p M k) ∧ ((cell p M k).filter (· ∈ A)).card ≤ Z.card + c ∧
+      ∀ z ∈ Z, ∃ w, z.val = bnd p M k + w ∧ c ≤ w := by
+  classical
+  refine ⟨((cell p M k).filter (· ∈ A)).filter fun z => bnd p M k + c ≤ z.val, ?_, ?_, ?_, ?_⟩
+  · intro z hz; exact (Finset.mem_filter.1 (Finset.mem_filter.1 hz).1).2
+  · intro z hz; exact (Finset.mem_filter.1 (Finset.mem_filter.1 hz).1).1
+  · have h1 := Finset.card_filter_add_card_filter_not (s := (cell p M k).filter (· ∈ A))
+      (fun z : ZMod p => bnd p M k + c ≤ z.val)
+    have h2 : ((((cell p M k).filter (· ∈ A))).filter fun z => ¬ bnd p M k + c ≤ z.val).card ≤ c := by
+      refine card_le_of_val_mem (lo := bnd p M k) fun z hz => ?_
+      obtain ⟨hz1, hz2⟩ := Finset.mem_filter.1 hz
+      have := ((mem_cell hM).1 (Finset.mem_filter.1 hz1).1).1
+      omega
+    omega
+  · intro z hz
+    obtain ⟨hz1, hz2⟩ := Finset.mem_filter.1 hz
+    have := ((mem_cell hM).1 (Finset.mem_filter.1 hz1).1).1
+    exact ⟨z.val - bnd p M k, by omega, by omega⟩
+
+/-- Elements of `A ∩ I_k` at distance `≥ c` below the top of the cell. -/
+lemma zset1 {M D : ℕ} (hM : 0 < M) (hD1 : D * M ≤ p) (hD2 : p < (D + 1) * M) {k : ℕ}
+    (A : Finset (ZMod p)) {c : ℕ} (hc : c ≤ D) :
+    ∃ Z ⊆ A, (∀ z ∈ Z, z ∈ cell p M k) ∧ ((cell p M k).filter (· ∈ A)).card ≤ Z.card + c ∧
+      ∀ z ∈ Z, ∃ w, z.val + 1 + w = bnd p M (k + 1) ∧ c ≤ w := by
+  classical
+  have hdk := bnd_succ_sub hM hD1 hD2 k
+  have hmono := bnd_mono (p := p) hM (Nat.le_succ k)
+  refine ⟨((cell p M k).filter (· ∈ A)).filter fun z => c + 1 + z.val ≤ bnd p M (k + 1), ?_, ?_, ?_, ?_⟩
+  · intro z hz; exact (Finset.mem_filter.1 (Finset.mem_filter.1 hz).1).2
+  · intro z hz; exact (Finset.mem_filter.1 (Finset.mem_filter.1 hz).1).1
+  · have h1 := Finset.card_filter_add_card_filter_not (s := (cell p M k).filter (· ∈ A))
+      (fun z : ZMod p => c + 1 + z.val ≤ bnd p M (k + 1))
+    have h2 : ((((cell p M k).filter (· ∈ A))).filter
+        fun z => ¬ c + 1 + z.val ≤ bnd p M (k + 1)).card ≤ c := by
+      refine card_le_of_val_mem (lo := bnd p M (k + 1) - c) fun z hz => ?_
+      obtain ⟨hz1, hz2⟩ := Finset.mem_filter.1 hz
+      have := ((mem_cell hM).1 (Finset.mem_filter.1 hz1).1).2
+      omega
+    omega
+  · intro z hz
+    obtain ⟨hz1, hz2⟩ := Finset.mem_filter.1 hz
+    have := ((mem_cell hM).1 (Finset.mem_filter.1 hz1).1).2
+    exact ⟨bnd p M (k + 1) - 1 - z.val, by omega, by omega⟩
+
+/-- Combining the representation counts over all admissible pairs. -/
+lemma repC_gset_ge {M : ℕ} (S : Finset ℕ) (δ k : ℕ) (z : ZMod p) (r : ℕ)
+    (h : ∀ q ∈ pairs M S δ k, r ≤ repC (cell p M q.1) (cell p M q.2) z) :
+    (pairs M S δ k).card * r ≤ repC (gset p M S) (gset p M S) z := by
+  classical
+  have hdisj : ∀ q ∈ pairs M S δ k, ∀ q' ∈ pairs M S δ k, q ≠ q' →
+      Disjoint ((cell p M q.1).filter fun x => z - x ∈ cell p M q.2)
+        ((cell p M q'.1).filter fun x => z - x ∈ cell p M q'.2) := by
+    intro q _ q' _ hne
+    rw [Finset.disjoint_left]
+    intro x hx hx'
+    obtain ⟨h1, h2⟩ := Finset.mem_filter.1 hx
+    obtain ⟨h1', h2'⟩ := Finset.mem_filter.1 hx'
+    apply hne
+    have e1 := (lab_eq_of_mem_cell h1).symm.trans (lab_eq_of_mem_cell h1')
+    have e2 := (lab_eq_of_mem_cell h2).symm.trans (lab_eq_of_mem_cell h2')
+    exact Prod.ext e1 e2
+  calc (pairs M S δ k).card * r = ∑ _q ∈ pairs M S δ k, r := by simp
+    _ ≤ ∑ q ∈ pairs M S δ k, ((cell p M q.1).filter fun x => z - x ∈ cell p M q.2).card :=
+        Finset.sum_le_sum h
+    _ = ((pairs M S δ k).biUnion fun q => (cell p M q.1).filter fun x => z - x ∈ cell p M q.2).card :=
+        (Finset.card_biUnion hdisj).symm
+    _ ≤ repC (gset p M S) (gset p M S) z := by
+        unfold repC
+        refine Finset.card_le_card fun x hx => ?_
+        obtain ⟨q, hq, hxq⟩ := Finset.mem_biUnion.1 hx
+        obtain ⟨h1, h2⟩ := Finset.mem_filter.1 hxq
+        have hqS := (Finset.mem_filter.1 hq).1
+        rw [Finset.mem_product] at hqS
+        refine Finset.mem_filter.2 ⟨?_, ?_⟩
+        · rw [mem_gset, lab_eq_of_mem_cell h1]; exact hqS.1
+        · rw [mem_gset, lab_eq_of_mem_cell h2]; exact hqS.2
+
+
+lemma good_z {M D : ℕ} (hM : 0 < M) (hD0 : 0 < D) (hD1 : D * M ≤ p) (hD2 : p < (D + 1) * M)
+    {S : Finset ℕ} (hS : S ⊆ Finset.range M) (A : Finset (ZMod p)) {c : ℕ} (hc2 : 2 ≤ c)
+    (hcD : c ≤ D) {δ : ℕ} (hδ : δ ≤ 1) {k : ℕ} (hk : k ∈ S) :
+    ∃ Z ⊆ A, (∀ z ∈ Z, z ∈ cell p M k) ∧ ((cell p M k).filter (· ∈ A)).card ≤ Z.card + c ∧
+      ∀ z ∈ Z, (pairs M S δ k).card * (c - 1) ≤ repC (gset p M S) (gset p M S) z := by
+  have hkM : k < M := Finset.mem_range.1 (hS hk)
+  have hpair : ∀ q ∈ pairs M S δ k, q.1 < M ∧ q.2 < M ∧ (q.1 + q.2 + δ) % M = k := by
+    intro q hq
+    obtain ⟨h1, h2⟩ := Finset.mem_filter.1 hq
+    obtain ⟨h3, h4⟩ := Finset.mem_product.1 h1
+    exact ⟨Finset.mem_range.1 (hS h3), Finset.mem_range.1 (hS h4), h2⟩
+  rcases Nat.le_one_iff_eq_zero_or_eq_one.1 hδ with rfl | rfl
+  · obtain ⟨Z, hZA, hZc, hcard, hw⟩ := zset0 (k := k) hM hD1 hD2 A c
+    refine ⟨Z, hZA, hZc, hcard, fun z hz => ?_⟩
+    obtain ⟨w, hw1, hw2⟩ := hw z hz
+    refine repC_gset_ge S 0 k z (c - 1) fun q hq => ?_
+    obtain ⟨h1, h2, h3⟩ := hpair q hq
+    have := repC_cell_ge0 hM hD0 hD1 hD2 h1 h2 hkM (by simpa using h3) (hZc z hz) hw1 (by omega)
+    omega
+  · obtain ⟨Z, hZA, hZc, hcard, hw⟩ := zset1 (k := k) hM hD1 hD2 A hcD
+    refine ⟨Z, hZA, hZc, hcard, fun z hz => ?_⟩
+    obtain ⟨w, hw1, hw2⟩ := hw z hz
+    refine repC_gset_ge S 1 k z (c - 1) fun q hq => ?_
+    obtain ⟨h1, h2, h3⟩ := hpair q hq
+    have := repC_cell_ge1 hM hD0 hD1 hD2 h1 h2 hkM h3 (hZc z hz) hw1 (by omega)
+    omega
+
+
+/-- **Core of Green's Proposition 4.**  If the granular set `G(S)` has more than `η p²` additive
+triples, and each cell of `S` contains an `ε`-fraction of `A`, then at least `η ε p / 128` elements
+`z ∈ A` have at least `η ε p / 128` representations `z = x + y` with `x, y ∈ G(S)`. -/
+theorem exists_big_z {M D : ℕ} (hM : 0 < M) (hD1 : D * M ≤ p) (hD2 : p < (D + 1) * M)
+    {ε η : ℝ} (hε : 0 < ε) (hε1 : ε ≤ 1) (hη : 0 < η) (hεD : 8 ≤ ε * D)
+    {S : Finset ℕ} (hS : S ⊆ Finset.range M) (A : Finset (ZMod p))
+    (hSA : ∀ i ∈ S, ε * ((cell p M i).card : ℝ) ≤ ((cell p M i).filter (· ∈ A)).card)
+    (htrip : η * (p : ℝ) ^ 2 < solCount (gset p M S) (gset p M S) (gset p M S)) :
+    ∃ Z ⊆ A, η * ε * p / 128 ≤ Z.card ∧
+      ∀ z ∈ Z, η * ε * p / 128 ≤ (repC (gset p M S) (gset p M S) z : ℝ) := by
+  classical
+  have hDr : (8 : ℝ) ≤ ε * D := hεD
+  have hD0 : 0 < D := by
+    rcases Nat.eq_zero_or_pos D with h | h
+    · rw [h] at hDr; simp at hDr; linarith
+    · exact h
+  have hD1r : (1 : ℝ) ≤ D := by exact_mod_cast hD0
+  have hDge8 : (8 : ℝ) ≤ D := by nlinarith
+  have hMr : (0 : ℝ) < M := by exact_mod_cast hM
+  have hpr : (D : ℝ) * M ≤ p := by exact_mod_cast hD1
+  have hpr2 : (p : ℝ) < (D + 1) * M := by exact_mod_cast hD2
+  have hMD : (p : ℝ) ≤ 2 * (M * D) := by nlinarith
+  -- Step 1: many cell triples
+  have hsol := solCount_gset_le hM hD0 hD1 hD2 S
+  have hsolr : ((solCount (gset p M S) (gset p M S) (gset p M S) : ℕ) : ℝ) ≤
+      ((D : ℝ) + 1) ^ 2 * (((wset M S 0).card : ℝ) + (wset M S 1).card) := by exact_mod_cast hsol
+  have hWsum : η * M ^ 2 / 4 < ((wset M S 0).card : ℝ) + (wset M S 1).card := by
+    have h1 : η * ((D : ℝ) * M) ^ 2 ≤ η * (p : ℝ) ^ 2 := by
+      have : ((D : ℝ) * M) ^ 2 ≤ (p : ℝ) ^ 2 := pow_le_pow_left₀ (by positivity) hpr 2
+      exact mul_le_mul_of_nonneg_left this hη.le
+    have h2 : η * ((D : ℝ) * M) ^ 2 < ((D : ℝ) + 1) ^ 2 * (((wset M S 0).card : ℝ) + (wset M S 1).card) := by
+      linarith
+    by_contra hcon
+    push Not at hcon
+    have h3 : ((D : ℝ) + 1) ^ 2 * (((wset M S 0).card : ℝ) + (wset M S 1).card) ≤
+        ((D : ℝ) + 1) ^ 2 * (η * M ^ 2 / 4) := mul_le_mul_of_nonneg_left hcon (by positivity)
+    have h4 : ((D : ℝ) + 1) ^ 2 * (η * M ^ 2 / 4) ≤ η * ((D : ℝ) * M) ^ 2 := by
+      have : ((D : ℝ) + 1) ^ 2 ≤ 4 * (D : ℝ) ^ 2 := by nlinarith
+      have hηM : 0 ≤ η * (M : ℝ) ^ 2 := by positivity
+      nlinarith
+    linarith
+  set ν : ℝ := η * M / 16 with hν
+  have hν0 : 0 ≤ ν := by positivity
+  obtain ⟨δ, hδ, hWδ⟩ : ∃ δ, δ ≤ 1 ∧ 2 * (M : ℝ) * ν < (wset M S δ).card := by
+    by_contra hcon
+    push Not at hcon
+    have a0 := hcon 0 (by norm_num)
+    have a1 := hcon 1 (by norm_num)
+    have : η * (M : ℝ) ^ 2 / 4 = 4 * M * ν := by rw [hν]; ring
+    nlinarith
+  obtain ⟨K, hKS, hKc, hKn⟩ := exists_K hM hS δ hν0 hWδ
+  -- Step 2: the sets of good `z`
+  set c : ℕ := ⌈ε * D / 2⌉₊ with hc
+  have hc1 : ε * D / 2 ≤ c := Nat.le_ceil _
+  have hc2 : (c : ℝ) < ε * D / 2 + 1 := Nat.ceil_lt_add_one (by positivity)
+  have hc4 : 4 ≤ c := by
+    have : (4 : ℝ) ≤ c := by linarith
+    exact_mod_cast this
+  have hcD : c ≤ D := by
+    have : (c : ℝ) ≤ D := by nlinarith
+    exact_mod_cast this
+  have hZ := fun k (hk : k ∈ S) => good_z hM hD0 hD1 hD2 hS A (c := c) (by omega) hcD hδ hk
+  choose! Zf hZfA hZfc hZfcard hZfrep using hZ
+  have hKS' : ∀ k ∈ K, k ∈ S := fun k hk => hKS hk
+  have h6 : η * ε * p / 128 ≤ ν * (ε * D / 4) := by
+    have h0 : 0 ≤ η * ε := by positivity
+    have h7 := mul_le_mul_of_nonneg_left hMD h0
+    have e : ν * (ε * D / 4) = η * ε * (2 * (M * D)) / 128 := by rw [hν]; ring
+    rw [e]; linarith
+  -- the bound on each `Z_k`
+  have hcardk : ∀ k ∈ K, ε * D / 4 ≤ ((Zf k).card : ℝ) := by
+    intro k hk
+    have h1 := hSA k (hKS' k hk)
+    have h2 := hZfcard k (hKS' k hk)
+    have h3 : (D : ℝ) ≤ (cell p M k).card := by
+      exact_mod_cast card_cell_ge hM hD1 hD2 (Finset.mem_range.1 (hS (hKS' k hk)))
+    have h2' : (((cell p M k).filter (· ∈ A)).card : ℝ) ≤ (Zf k).card + c := by exact_mod_cast h2
+    nlinarith
+  have hrepk : ∀ k ∈ K, ∀ z ∈ Zf k, η * ε * p / 128 ≤ (repC (gset p M S) (gset p M S) z : ℝ) := by
+    intro k hk z hz
+    have h1 := hZfrep k (hKS' k hk) z hz
+    have h1' : ((pairs M S δ k).card : ℝ) * ((c - 1 : ℕ) : ℝ) ≤ repC (gset p M S) (gset p M S) z := by
+      exact_mod_cast h1
+    have h2 := hKn k hk
+    have h3 : ((c - 1 : ℕ) : ℝ) = (c : ℝ) - 1 := by
+      rw [Nat.cast_sub (by omega)]; simp
+    have h4 : ε * D / 4 ≤ (c : ℝ) - 1 := by nlinarith
+    have h5 : ν * (ε * D / 4) ≤ ((pairs M S δ k).card : ℝ) * ((c - 1 : ℕ) : ℝ) := by
+      rw [h3]
+      exact mul_le_mul h2 h4 (by positivity) (by positivity)
+    linarith
+  -- assemble
+  refine ⟨K.biUnion Zf, ?_, ?_, ?_⟩
+  · intro z hz
+    obtain ⟨k, hk, hzk⟩ := Finset.mem_biUnion.1 hz
+    exact hZfA k (hKS' k hk) hzk
+  · have hdisj : (K : Set ℕ).PairwiseDisjoint Zf := by
+      intro k hk k' hk' hne
+      rw [Function.onFun, Finset.disjoint_left]
+      intro z hz hz'
+      exact hne ((lab_eq_of_mem_cell (hZfc k (hKS' k hk) z hz)).symm.trans
+        (lab_eq_of_mem_cell (hZfc k' (hKS' k' hk') z hz')))
+    rw [Finset.card_biUnion hdisj]
+    push_cast
+    have : (K.card : ℝ) * (ε * D / 4) ≤ ∑ k ∈ K, ((Zf k).card : ℝ) := by
+      rw [← nsmul_eq_mul]
+      exact Finset.card_nsmul_le_sum _ _ _ hcardk
+    have : ν * (ε * D / 4) ≤ (K.card : ℝ) * (ε * D / 4) :=
+      mul_le_mul_of_nonneg_right hKc.le (by positivity)
+    linarith
+  · intro z hz
+    obtain ⟨k, hk, hzk⟩ := Finset.mem_biUnion.1 hz
+    exact hrepk k hk z hzk
+
 end TuriMath.CameronErdos.Lemmas
