@@ -286,4 +286,137 @@ lemma repC_cell_ge1 {M D : ℕ} (hM : 0 < M) (hD0 : 0 < D) (hD1 : D * M ≤ p)
   calc w - 1 = _ := hcard.symm
     _ ≤ _ := Finset.card_le_card hsub
 
+
+/-- The granular set `G(S) = ⋃_{i ∈ S} I_i`. -/
+def gset (p M : ℕ) [NeZero p] (S : Finset ℕ) : Finset (ZMod p) := by
+  classical exact univ.filter fun y => lab p M y ∈ S
+
+lemma mem_gset {M : ℕ} {S : Finset ℕ} {y : ZMod p} : y ∈ gset p M S ↔ lab p M y ∈ S := by
+  classical simp [gset]
+
+/-- Cell triples `(i, j, k)` with `k ≡ i + j + δ (mod M)`. -/
+def wset (M : ℕ) (S : Finset ℕ) (δ : ℕ) : Finset ((ℕ × ℕ) × ℕ) :=
+  ((S ×ˢ S) ×ˢ S).filter fun t => t.2 = (t.1.1 + t.1.2 + δ) % M
+
+/-- Number of solutions in a granular set is at most `(D+1)²` times the number of cell triples. -/
+lemma solCount_gset_le {M D : ℕ} (hM : 0 < M) (hD0 : 0 < D) (hD1 : D * M ≤ p)
+    (hD2 : p < (D + 1) * M) (S : Finset ℕ) :
+    solCount (gset p M S) (gset p M S) (gset p M S) ≤
+      (D + 1) ^ 2 * ((wset M S 0).card + (wset M S 1).card) := by
+  classical
+  unfold solCount
+  set X := (gset p M S ×ˢ gset p M S).filter fun q : ZMod p × ZMod p => q.1 + q.2 ∈ gset p M S
+  let f : ZMod p × ZMod p → (ℕ × ℕ) × ℕ := fun q => ((lab p M q.1, lab p M q.2), lab p M (q.1 + q.2))
+  have himg : X.image f ⊆ wset M S 0 ∪ wset M S 1 := by
+    intro t ht
+    obtain ⟨q, hq, rfl⟩ := Finset.mem_image.1 ht
+    obtain ⟨hq1, hq2⟩ := Finset.mem_filter.1 hq
+    obtain ⟨hx, hy⟩ := Finset.mem_product.1 hq1
+    rw [mem_gset] at hx hy hq2
+    rw [Finset.mem_union]
+    rcases lab_add hM hD0 hD1 hD2 q.1 q.2 with h | h
+    · left
+      simp only [wset, Finset.mem_filter, Finset.mem_product, f]
+      exact ⟨⟨⟨hx, hy⟩, hq2⟩, by simpa using h⟩
+    · right
+      simp only [wset, Finset.mem_filter, Finset.mem_product, f]
+      exact ⟨⟨⟨hx, hy⟩, hq2⟩, h⟩
+  have hfib : ∀ t ∈ X.image f, (X.filter fun q => f q = t).card ≤ (D + 1) ^ 2 := by
+    intro t ht
+    obtain ⟨q0, hq0, rfl⟩ := Finset.mem_image.1 ht
+    have hi := lab_lt hM q0.1
+    have hj := lab_lt hM q0.2
+    have : (X.filter fun q => f q = f q0) ⊆ cell p M (lab p M q0.1) ×ˢ cell p M (lab p M q0.2) := by
+      intro q hq
+      obtain ⟨_, hq2⟩ := Finset.mem_filter.1 hq
+      simp only [f, Prod.mk.injEq] at hq2
+      rw [Finset.mem_product, mem_cell_iff_lab, mem_cell_iff_lab]
+      exact ⟨hq2.1.1, hq2.1.2⟩
+    refine (Finset.card_le_card this).trans ?_
+    rw [Finset.card_product, sq]
+    exact Nat.mul_le_mul (card_cell_le hM hD1 hD2 hi) (card_cell_le hM hD1 hD2 hj)
+  refine (Finset.card_le_mul_card_image X _ hfib).trans ?_
+  refine Nat.mul_le_mul_left _ ?_
+  exact (Finset.card_le_card himg).trans (Finset.card_union_le _ _)
+
+
+/-- Pairs `(i, j) ∈ S²` with `i + j + δ ≡ k (mod M)`. -/
+def pairs (M : ℕ) (S : Finset ℕ) (δ k : ℕ) : Finset (ℕ × ℕ) :=
+  (S ×ˢ S).filter fun q => (q.1 + q.2 + δ) % M = k
+
+lemma card_wset (M : ℕ) (S : Finset ℕ) (δ : ℕ) :
+    (wset M S δ).card = ∑ k ∈ S, (pairs M S δ k).card := by
+  classical
+  rw [Finset.card_eq_sum_card_fiberwise (f := fun t : (ℕ × ℕ) × ℕ => t.2) (t := S)]
+  · refine Finset.sum_congr rfl fun k hk => ?_
+    refine Finset.card_nbij' (fun t => t.1) (fun q => (q, k)) ?_ ?_ ?_ ?_
+    · intro t ht
+      simp only [wset, pairs, Finset.mem_coe, Finset.mem_filter, Finset.mem_product] at ht ⊢
+      aesop
+    · intro q hq
+      simp only [wset, pairs, Finset.mem_coe, Finset.mem_filter, Finset.mem_product] at hq ⊢
+      aesop
+    · intro t ht
+      simp only [wset, Finset.mem_coe, Finset.mem_filter] at ht
+      ext <;> simp [ht.2]
+    · intro q _; rfl
+  · intro t ht
+    simp only [wset, Finset.mem_coe, Finset.mem_filter, Finset.mem_product] at ht
+    exact ht.1.2
+
+lemma card_pairs_le {M : ℕ} (hM : 0 < M) {S : Finset ℕ} (hS : S ⊆ Finset.range M) (δ k : ℕ) :
+    (pairs M S δ k).card ≤ M := by
+  classical
+  have : (pairs M S δ k).card ≤ (Finset.range M).card := by
+    refine Finset.card_le_card_of_injOn (fun q => q.1) ?_ ?_
+    · intro q hq
+      simp only [pairs, Finset.coe_filter, Finset.mem_product, Set.mem_setOf_eq] at hq
+      exact hS hq.1.1
+    · intro q hq q' hq' h
+      simp only [pairs, Finset.coe_filter, Finset.mem_product, Set.mem_setOf_eq] at hq hq'
+      have hj := Finset.mem_range.1 (hS hq.1.2)
+      have hj' := Finset.mem_range.1 (hS hq'.1.2)
+      simp only at h
+      have e : (q.1 + q.2 + δ) % M = (q'.1 + q'.2 + δ) % M := hq.2.trans hq'.2.symm
+      rw [← h] at e
+      have : q.2 % M = q'.2 % M := by
+        have e1 : Nat.ModEq M (q.1 + q.2 + δ) (q.1 + q'.2 + δ) := e
+        exact Nat.ModEq.add_left_cancel' q.1 (Nat.ModEq.add_right_cancel' δ e1)
+      rw [Nat.mod_eq_of_lt hj, Nat.mod_eq_of_lt hj'] at this
+      ext <;> simp [h, this]
+  simpa using this
+
+lemma exists_K {M : ℕ} (hM : 0 < M) {S : Finset ℕ} (hS : S ⊆ Finset.range M) (δ : ℕ) {ν : ℝ}
+    (hν : 0 ≤ ν) (hW : 2 * M * ν < (wset M S δ).card) :
+    ∃ K ⊆ S, ν < K.card ∧ ∀ k ∈ K, ν ≤ (pairs M S δ k).card := by
+  classical
+  refine ⟨S.filter fun k => ν ≤ (pairs M S δ k).card, Finset.filter_subset _ _, ?_,
+    fun k hk => (Finset.mem_filter.1 hk).2⟩
+  by_contra hcon
+  push Not at hcon
+  have h1 : ((wset M S δ).card : ℝ) ≤ (S.filter fun k => ν ≤ (pairs M S δ k).card).card * M +
+      M * ν := by
+    rw [card_wset]; push_cast
+    rw [← Finset.sum_filter_add_sum_filter_not S (fun k => ν ≤ (pairs M S δ k).card)]
+    have hA : ∑ k ∈ S.filter (fun k => ν ≤ (pairs M S δ k).card), ((pairs M S δ k).card : ℝ) ≤
+        (S.filter fun k => ν ≤ (pairs M S δ k).card).card * (M : ℝ) := by
+      rw [← nsmul_eq_mul]
+      refine Finset.sum_le_card_nsmul _ _ _ fun k _ => ?_
+      exact_mod_cast card_pairs_le hM hS δ k
+    have hB : ∑ k ∈ S.filter (fun k => ¬ ν ≤ (pairs M S δ k).card), ((pairs M S δ k).card : ℝ) ≤
+        M * ν := by
+      calc _ ≤ ∑ _k ∈ S.filter (fun k => ¬ ν ≤ (pairs M S δ k).card), ν :=
+            Finset.sum_le_sum fun k hk => (not_le.1 (Finset.mem_filter.1 hk).2).le
+        _ = (S.filter fun k => ¬ ν ≤ (pairs M S δ k).card).card * ν := by simp
+        _ ≤ M * ν := by
+            have : (S.filter fun k => ¬ ν ≤ (pairs M S δ k).card).card ≤ M :=
+              (Finset.card_le_card (Finset.filter_subset _ _)).trans
+                (by simpa using Finset.card_le_card hS)
+            exact mul_le_mul_of_nonneg_right (by exact_mod_cast this) hν
+    linarith
+  have hM' : (0 : ℝ) < M := by exact_mod_cast hM
+  have : (S.filter fun k => ν ≤ (pairs M S δ k).card).card * (M : ℝ) ≤ ν * M :=
+    mul_le_mul_of_nonneg_right hcon hM'.le
+  linarith
+
 end TuriMath.CameronErdos.Lemmas
