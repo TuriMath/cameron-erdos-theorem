@@ -150,7 +150,7 @@ lemma lab_add {M D : ℕ} (hM : 0 < M) (hD0 : 0 < D) (hD1 : D * M ≤ p) (hD2 : 
 end TuriMath.CameronErdos.Lemmas
 
 namespace TuriMath.CameronErdos.Lemmas
-open Finset
+open Finset ZMod
 variable {p : ℕ} [NeZero p]
 
 /-- Number of `x ∈ X` with `z - x ∈ X'`. -/
@@ -651,5 +651,161 @@ theorem exists_big_z {M D : ℕ} (hM : 0 < M) (hD1 : D * M ≤ p) (hD2 : p < (D 
   · intro z hz
     obtain ⟨k, hk, hzk⟩ := Finset.mem_biUnion.1 hz
     exact hrepk k hk z hzk
+
+
+lemma sm_nonneg (A : Finset (ZMod p)) (L : ℕ) (hL : 1 ≤ L) (y : ZMod p) : 0 ≤ sm A L y := by
+  classical
+  unfold sm
+  have hL' : (1 : ℝ) ≤ L := by exact_mod_cast hL
+  refine div_nonneg (Finset.sum_nonneg fun j _ => ?_) (by linarith)
+  split_ifs <;> norm_num
+
+/-- On a cell where `A` has relative density `≥ ε`, the smoothing `a₁` is at least `ε/3`. -/
+lemma sm_ge {M D : ℕ} (hM : 0 < M) (hD0 : 0 < D) (hD1 : D * M ≤ p) (hD2 : p < (D + 1) * M)
+    {ε : ℝ} (A : Finset (ZMod p)) {i : ℕ} (hi : i < M)
+    (hSA : ε * ((cell p M i).card : ℝ) ≤ ((cell p M i).filter (· ∈ A)).card)
+    (hε : 0 ≤ ε) {y : ZMod p} (hy : y ∈ cell p M i) : ε / 3 ≤ sm A (D + 1) y := by
+  classical
+  have hD1r : (1 : ℝ) ≤ D := by exact_mod_cast hD0
+  have hcnt : ((cell p M i).filter (· ∈ A)).card ≤
+      ((Finset.Icc (-(((D + 1 : ℕ) : ℤ) - 1)) (((D + 1 : ℕ) : ℤ) - 1)).filter
+        (fun j : ℤ => y + (j : ZMod p) ∈ A)).card := by
+    refine Finset.card_le_card_of_injOn (fun x => (x.val : ℤ) - y.val) ?_ ?_
+    · intro x hx
+      obtain ⟨hx1, hx2⟩ := Finset.mem_filter.1 hx
+      obtain ⟨hxa, hxb⟩ := (mem_cell hM).1 hx1
+      obtain ⟨hya, hyb⟩ := (mem_cell hM).1 hy
+      have hdi := (bnd_succ_sub hM hD1 hD2 i).2
+      have hmono := bnd_mono (p := p) hM (Nat.le_succ i)
+      rw [Finset.mem_coe, Finset.mem_filter, Finset.mem_Icc]
+      refine ⟨⟨by push_cast; omega, by push_cast; omega⟩, ?_⟩
+      have : y + (((x.val : ℤ) - y.val : ℤ) : ZMod p) = x := by
+        push_cast; simp
+      rw [this]; exact hx2
+    · intro a _ b _ hab
+      simp only at hab
+      exact ZMod.val_injective p (by exact_mod_cast (sub_left_inj.1 hab))
+  have hsum : ((((Finset.Icc (-(((D + 1 : ℕ) : ℤ) - 1)) (((D + 1 : ℕ) : ℤ) - 1)).filter
+        (fun j : ℤ => y + (j : ZMod p) ∈ A)).card : ℕ) : ℝ) =
+      ∑ j ∈ Finset.Icc (-(((D + 1 : ℕ) : ℤ) - 1)) (((D + 1 : ℕ) : ℤ) - 1),
+        if y + (j : ZMod p) ∈ A then (1 : ℝ) else 0 := by
+    rw [Finset.sum_boole]
+  unfold sm
+  rw [← hsum]
+  have hcell : (D : ℝ) ≤ (cell p M i).card := by exact_mod_cast card_cell_ge hM hD1 hD2 hi
+  have hcntr : ((cell p M i).filter (· ∈ A)).card ≤ (((Finset.Icc (-(((D + 1 : ℕ) : ℤ) - 1))
+      (((D + 1 : ℕ) : ℤ) - 1)).filter (fun j : ℤ => y + (j : ZMod p) ∈ A)).card : ℝ) := by
+    exact_mod_cast hcnt
+  have hpos : (0 : ℝ) < 2 * ((D + 1 : ℕ) : ℝ) - 1 := by push_cast; linarith
+  rw [le_div_iff₀ hpos]
+  have e : (2 * ((D + 1 : ℕ) : ℝ) - 1) = 2 * D + 1 := by push_cast; ring
+  rw [e]
+  have h1 : ε * D ≤ (((Finset.Icc (-(((D + 1 : ℕ) : ℤ) - 1)) (((D + 1 : ℕ) : ℤ) - 1)).filter
+      (fun j : ℤ => y + (j : ZMod p) ∈ A)).card : ℝ) := by
+    nlinarith
+  nlinarith
+
+
+/-- The set `T` of well-populated cells (Green's `T`). -/
+noncomputable def tset (p M : ℕ) [NeZero p] (ε : ℝ) (A : Finset (ZMod p)) : Finset ℕ := by
+  classical exact (Finset.range M).filter fun i =>
+    ε * ((cell p M i).card : ℝ) ≤ ((cell p M i).filter (· ∈ A)).card
+
+lemma tset_subset (M : ℕ) (ε : ℝ) (A : Finset (ZMod p)) : tset p M ε A ⊆ Finset.range M := by
+  classical
+  intro i hi; exact (Finset.mem_filter.1 hi).1
+
+lemma tset_dense {M : ℕ} {ε : ℝ} {A : Finset (ZMod p)} {i : ℕ} (hi : i ∈ tset p M ε A) :
+    ε * ((cell p M i).card : ℝ) ≤ ((cell p M i).filter (· ∈ A)).card := by
+  classical exact (Finset.mem_filter.1 hi).2
+
+/-- Convolution lower bound: `a₁ * a₁ (z) ≥ (ε/3)² · #{x ∈ G, z - x ∈ G}`. -/
+lemma rconv_sm_ge {M D : ℕ} (hM : 0 < M) (hD0 : 0 < D) (hD1 : D * M ≤ p) (hD2 : p < (D + 1) * M)
+    {ε : ℝ} (hε : 0 ≤ ε) (A : Finset (ZMod p)) (z : ZMod p) :
+    (ε / 3) ^ 2 * (repC (gset p M (tset p M ε A)) (gset p M (tset p M ε A)) z : ℝ) ≤
+      rconv (sm A (D + 1)) (sm A (D + 1)) z := by
+  classical
+  have hge : ∀ y ∈ gset p M (tset p M ε A), ε / 3 ≤ sm A (D + 1) y := by
+    intro y hy
+    rw [mem_gset] at hy
+    exact sm_ge hM hD0 hD1 hD2 A (Finset.mem_range.1 (tset_subset M ε A hy)) (tset_dense hy) hε
+      (mem_cell_lab y)
+  unfold rconv repC
+  calc (ε / 3) ^ 2 * (((gset p M (tset p M ε A)).filter fun x =>
+        z - x ∈ gset p M (tset p M ε A)).card : ℝ)
+      = ∑ _x ∈ (gset p M (tset p M ε A)).filter (fun x => z - x ∈ gset p M (tset p M ε A)),
+          (ε / 3) ^ 2 := by
+        rw [Finset.sum_const, nsmul_eq_mul]; ring
+    _ ≤ ∑ x ∈ (gset p M (tset p M ε A)).filter (fun x => z - x ∈ gset p M (tset p M ε A)),
+          sm A (D + 1) x * sm A (D + 1) (z - x) := by
+        refine Finset.sum_le_sum fun x hx => ?_
+        obtain ⟨h1, h2⟩ := Finset.mem_filter.1 hx
+        rw [sq]
+        exact mul_le_mul (hge x h1) (hge _ h2) (by positivity) (sm_nonneg A _ (by omega) x)
+    _ ≤ ∑ x, sm A (D + 1) x * sm A (D + 1) (z - x) :=
+        Finset.sum_le_sum_of_subset_of_nonneg (Finset.subset_univ _) fun x _ _ =>
+          mul_nonneg (sm_nonneg A _ (by omega) x) (sm_nonneg A _ (by omega) _)
+
+/-- **Green's Proposition 4** (cell version).  If `A ⊆ Z/pZ` is sum-free and `1` is a good length
+for `A` (every large-spectrum frequency `r` satisfies `‖r/p‖ ≤ (8(D+1))⁻¹ (θ/|Â(r)|)^{1/2}`,
+`θ = δ p`, `δ = η² ε⁴ / 20000`), then the granularization `G(T)` of `A` has at most `η p²`
+additive triples. -/
+theorem solCount_gset_tset_le {M D : ℕ} (hM : 0 < M) (hD1 : D * M ≤ p) (hD2 : p < (D + 1) * M)
+    {ε η : ℝ} (hε : 0 < ε) (hε1 : ε ≤ 1) (hη : 0 < η) (hη1 : η ≤ 1) (hεD : 8 ≤ ε * D)
+    (A : Finset (ZMod p)) (hA : solCount A A A = 0)
+    (hgood : ∀ r ∈ spectrum A (η ^ 2 * ε ^ 4 / 20000 * p),
+      circDist r ≤ 1 / (8 * ((D + 1 : ℕ) : ℝ)) *
+        Real.sqrt ((η ^ 2 * ε ^ 4 / 20000 * p) / ‖𝓕 (ind A) r‖)) :
+    (solCount (gset p M (tset p M ε A)) (gset p M (tset p M ε A)) (gset p M (tset p M ε A)) : ℝ)
+      ≤ η * (p : ℝ) ^ 2 := by
+  classical
+  by_contra hcon
+  push Not at hcon
+  have hDr : (8 : ℝ) ≤ ε * D := hεD
+  have hD0 : 0 < D := by
+    rcases Nat.eq_zero_or_pos D with h | h
+    · rw [h] at hDr; simp at hDr; linarith
+    · exact h
+  have hp0 : (0 : ℝ) < p := by exact_mod_cast Nat.pos_of_ne_zero (NeZero.ne p)
+  obtain ⟨Z, hZA, hZc, hZrep⟩ := exists_big_z hM hD1 hD2 hε hε1 hη hεD (tset_subset M ε A) A
+    (fun i hi => tset_dense hi) hcon
+  set ρ : ℝ := η * ε * p / 128 with hρ
+  set θ : ℝ := η ^ 2 * ε ^ 4 / 20000 * p with hθ
+  set τ : ℝ := (ε / 3) ^ 2 * ρ with hτ
+  have hρ0 : 0 < ρ := by positivity
+  have hτ0 : 0 < τ := by positivity
+  have hθ0 : 0 < θ := by positivity
+  have hbad := card_bad_mul_sq_le A hA hθ0 (D + 1) (by omega) hgood hτ0
+  have hZsub : Z ⊆ A.filter fun n => τ ≤ rconv (sm A (D + 1)) (sm A (D + 1)) n := by
+    intro z hz
+    refine Finset.mem_filter.2 ⟨hZA hz, ?_⟩
+    have := rconv_sm_ge hM hD0 hD1 hD2 hε.le A z
+    have h2 := hZrep z hz
+    calc τ = (ε / 3) ^ 2 * ρ := rfl
+      _ ≤ (ε / 3) ^ 2 * (repC _ _ z : ℝ) := mul_le_mul_of_nonneg_left h2 (by positivity)
+      _ ≤ _ := this
+  have hcardZ : ρ ≤ ((A.filter fun n => τ ≤ rconv (sm A (D + 1)) (sm A (D + 1)) n).card : ℝ) :=
+    hZc.trans (by exact_mod_cast Finset.card_le_card hZsub)
+  have hAp : (A.card : ℝ) ≤ p := by
+    have := Finset.card_le_univ A
+    rw [ZMod.card] at this
+    exact_mod_cast this
+  have h1 : ρ * τ ^ 2 ≤ θ ^ 2 * p := by
+    calc ρ * τ ^ 2 ≤ _ * τ ^ 2 := mul_le_mul_of_nonneg_right hcardZ (by positivity)
+      _ ≤ θ ^ 2 * A.card := hbad
+      _ ≤ θ ^ 2 * p := mul_le_mul_of_nonneg_left hAp (by positivity)
+  -- numerics: `θ² p < ρ τ²`
+  have hw : 0 < η ^ 3 * ε ^ 7 := by positivity
+  have hηε : η * ε ≤ 1 := by nlinarith
+  have e1 : ρ * τ ^ 2 = η ^ 3 * ε ^ 7 * (p : ℝ) ^ 3 / 169869312 := by
+    rw [hτ, hρ]; ring
+  have e2 : θ ^ 2 * p = (η ^ 3 * ε ^ 7) * (η * ε) * (p : ℝ) ^ 3 / 400000000 := by
+    rw [hθ]; ring
+  rw [e1, e2] at h1
+  have hp3 : 0 < (p : ℝ) ^ 3 := by positivity
+  have : (η ^ 3 * ε ^ 7) * (η * ε) * (p : ℝ) ^ 3 / 400000000 ≤
+      (η ^ 3 * ε ^ 7) * 1 * (p : ℝ) ^ 3 / 400000000 := by
+    gcongr
+  nlinarith [mul_pos hw hp3]
 
 end TuriMath.CameronErdos.Lemmas
