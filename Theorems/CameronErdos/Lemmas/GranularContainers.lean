@@ -101,4 +101,78 @@ lemma card_diff_gset_le {M : ℕ} (hM : 0 < M) {ε : ℝ} (hε : 0 ≤ ε) (A : 
         congr 1
         exact_mod_cast sum_card_cell hM
 
+
+/-- Subsets of `Z/pZ` of size at most `m`. -/
+def egen (p m : ℕ) [NeZero p] : Finset (Finset (ZMod p)) := by
+  classical exact (Finset.univ : Finset (ZMod p)).powerset.filter fun E => E.card ≤ m
+
+/-- **Green's Proposition 6 in `Z/pZ`.**  The family of containers. -/
+theorem container_zmod [Fact p.Prime] {M D : ℕ} (hM : 0 < M) (hD1 : D * M ≤ p)
+    (hD2 : p < (D + 1) * M) {ε η : ℝ} (hε : 0 < ε) (hε1 : ε ≤ 1) (hη : 0 < η) (hη1 : η ≤ 1)
+    (hεD : 8 ≤ ε * D) (hp1 : 1 < p)
+    (hbig : (16 * ((D : ℝ) + 1) / Real.sqrt (η ^ 2 * ε ^ 4 / 20000)) ^
+      ⌊1 / (η ^ 2 * ε ^ 4 / 20000) ^ 2⌋₊ < p) :
+    ∃ F : Finset (Finset (ZMod p)),
+      F.card ≤ p * (2 ^ M * (egen p ⌊ε * p⌋₊).card) ∧
+      (∀ X ∈ F, (solCount X X X : ℝ) ≤ (η + 3 * ε) * (p : ℝ) ^ 2) ∧
+      ∀ A : Finset (ZMod p), solCount A A A = 0 → ∃ X ∈ F, A ⊆ X := by
+  classical
+  have hp0 : (0 : ℝ) < p := by exact_mod_cast Nat.pos_of_ne_zero (NeZero.ne p)
+  set δ : ℝ := η ^ 2 * ε ^ 4 / 20000 with hδ
+  have hδ0 : 0 < δ := by positivity
+  have hδ1 : δ ≤ 1 := by
+    have h1 : η ^ 2 ≤ 1 := by nlinarith
+    have h2 : ε ^ 4 ≤ 1 := pow_le_one₀ hε.le hε1
+    have : η ^ 2 * ε ^ 4 ≤ 1 := by nlinarith [sq_nonneg η, pow_nonneg hε.le 4]
+    rw [hδ]; linarith
+  set m := ⌊ε * p⌋₊ with hm
+  set idx := ((Finset.univ : Finset (ZMod p)) ×ˢ ((Finset.range M).powerset ×ˢ egen p m)).filter
+    (fun t => t.1 ≠ 0 ∧ (solCount (gset p M t.2.1) (gset p M t.2.1) (gset p M t.2.1) : ℝ) ≤
+      η * (p : ℝ) ^ 2) with hidx
+  refine ⟨idx.image fun t => dil t.1 (gset p M t.2.1 ∪ t.2.2), ?_, ?_, ?_⟩
+  · refine Finset.card_image_le.trans ?_
+    refine (Finset.card_filter_le _ _).trans ?_
+    simp [Finset.card_product, ZMod.card]
+  · intro X hX
+    obtain ⟨t, ht, rfl⟩ := Finset.mem_image.1 hX
+    obtain ⟨ht1, ht2, ht3⟩ := Finset.mem_filter.1 ht
+    obtain ⟨_, ht5⟩ := Finset.mem_product.1 ht1
+    obtain ⟨_, hE⟩ := Finset.mem_product.1 ht5
+    have hEc : t.2.2.card ≤ m := (Finset.mem_filter.1 hE).2
+    have hEr : (t.2.2.card : ℝ) ≤ ε * p := by
+      have : (t.2.2.card : ℝ) ≤ m := by exact_mod_cast hEc
+      exact this.trans (Nat.floor_le (by positivity))
+    have hinv : t.1⁻¹ * t.1 = 1 := inv_mul_cancel₀ ht2
+    rw [solCount_dil hinv]
+    have h1 := solCount_union_le (gset p M t.2.1) t.2.2
+    have h1' : (solCount (gset p M t.2.1 ∪ t.2.2) (gset p M t.2.1 ∪ t.2.2)
+        (gset p M t.2.1 ∪ t.2.2) : ℝ) ≤ solCount (gset p M t.2.1) (gset p M t.2.1)
+        (gset p M t.2.1) + 3 * t.2.2.card * p := by exact_mod_cast h1
+    have : 3 * (t.2.2.card : ℝ) * p ≤ 3 * (ε * p) * p :=
+      mul_le_mul_of_nonneg_right (by linarith) hp0.le
+    nlinarith
+  · intro A hA
+    obtain ⟨u, v, huv, hgood⟩ := exists_dil_good A hδ0 hδ1 (D := D) hp1 hbig
+    have hA0 : solCount (dil u A) (dil u A) (dil u A) = 0 := by rw [solCount_dil huv]; exact hA
+    have hsol := solCount_gset_tset_le hM hD1 hD2 hε hε1 hη hη1 hεD (dil u A) hA0 hgood
+    set A0 := dil u A with hA0def
+    set T := tset p M ε A0 with hT
+    set E := A0 \ gset p M T with hE
+    have hEc : E.card ≤ m := by
+      refine Nat.le_floor ?_
+      exact card_diff_gset_le hM hε.le A0
+    have hv0 : v ≠ 0 := by
+      rintro rfl; simp at huv
+    refine ⟨dil v (gset p M T ∪ E), Finset.mem_image.2 ⟨(v, (T, E)), ?_, rfl⟩, ?_⟩
+    · refine Finset.mem_filter.2 ⟨Finset.mem_product.2 ⟨Finset.mem_univ _,
+        Finset.mem_product.2 ⟨Finset.mem_powerset.2 (tset_subset M ε A0), ?_⟩⟩, hv0, hsol⟩
+      exact Finset.mem_filter.2 ⟨Finset.mem_powerset.2 (Finset.subset_univ _), hEc⟩
+    · intro a ha
+      have hua : u * a ∈ A0 := Finset.mem_image_of_mem _ ha
+      have huv' : u * v = 1 := by rw [mul_comm]; exact huv
+      rw [mem_dil (u := v) (v := u) huv']
+      by_cases hg : u * a ∈ gset p M T
+      · exact Finset.mem_union_left _ hg
+      · exact Finset.mem_union_right _ (Finset.mem_sdiff.2 ⟨hua, hg⟩)
+
 end TuriMath.CameronErdos.Lemmas
