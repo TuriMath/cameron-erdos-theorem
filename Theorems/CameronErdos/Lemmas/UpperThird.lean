@@ -153,4 +153,74 @@ theorem per_b (N lo b : ℕ) (hlo : lo ≤ b) (hb2 : 2 * b ≤ N) :
     _ ≤ 2 ^ (b - lo) * (1 + (N - 2 * b : ℕ) * (4 / 3 : ℝ) ^ (N - 2 * b)) := by
       apply mul_le_mul_of_nonneg_left h3 (by positivity)
 
+/-- Reduction: the count of sum-free subsets of `[lo, N]` is `2^lo · Σ_L wt N L`. -/
+theorem count_le_sum (N lo : ℕ) (h2 : 2 * lo ≤ N) (h3 : N + 1 ≤ 3 * lo) :
+    (((Icc lo N).powerset.filter A.SumFree).card : ℝ)
+      ≤ 2 ^ lo * ∑ L ∈ (Icc lo (N - lo)).powerset, wt N L := by
+  classical
+  set F := (Icc lo N).powerset.filter A.SumFree with hF
+  set hi := N - lo with hhi
+  set W := Ioc hi N with hW
+  have hWc : W.card = lo := by rw [hW, Nat.card_Ioc]; omega
+  have hmaps : ∀ A ∈ F, A ∩ Icc lo hi ∈ (Icc lo hi).powerset :=
+    fun A _ => mem_powerset.2 inter_subset_right
+  have hsplit := card_eq_sum_card_fiberwise hmaps
+  have hfiber : ∀ L ∈ (Icc lo hi).powerset,
+      ((F.filter fun A => A ∩ Icc lo hi = L).card : ℝ) ≤ 2 ^ lo * wt N L := by
+    intro L hL
+    have hLsub := mem_powerset.1 hL
+    have hsets : (L + L) ∩ Icc 0 N = W ∩ (L + L) := by
+      ext x
+      simp only [mem_inter, mem_add, mem_Icc, hW, mem_Ioc]
+      constructor
+      · rintro ⟨⟨y, hy, z, hz, rfl⟩, _, h⟩
+        have h1 := mem_Icc.1 (hLsub hy)
+        have h2' := mem_Icc.1 (hLsub hz)
+        exact ⟨⟨by omega, h⟩, y, hy, z, hz, rfl⟩
+      · rintro ⟨⟨_, h⟩, hx⟩
+        exact ⟨hx, by omega, h⟩
+    have hinj : (F.filter fun A => A ∩ Icc lo hi = L).card ≤ ((W \ (L + L)).powerset).card := by
+      refine card_le_card_of_injOn (fun A => A ∩ W) ?_ ?_
+      · intro A hA
+        simp only [coe_filter, hF, mem_powerset, Set.mem_ofPred_eq, mem_filter] at hA
+        obtain ⟨⟨_, hsf⟩, hAL⟩ := hA
+        simp only [coe_powerset, Set.mem_preimage, Set.mem_powerset_iff, coe_sdiff]
+        intro x hx
+        simp only [coe_inter, Set.mem_inter_iff, mem_coe] at hx
+        refine ⟨hx.2, fun hxs => ?_⟩
+        have hLA : L ⊆ A := by rw [← hAL]; exact inter_subset_left
+        have : x ∈ A + A := add_subset_add hLA hLA hxs
+        exact (disjoint_left.1 hsf this) hx.1
+      · intro A hA A' hA' hAA
+        simp only [coe_filter, hF, mem_powerset, Set.mem_ofPred_eq, mem_filter] at hA hA'
+        have key : ∀ B B' : Finset ℕ, B ⊆ Icc lo N → B' ⊆ Icc lo N →
+            B ∩ Icc lo hi = L → B' ∩ Icc lo hi = L → B ∩ W = B' ∩ W → B ⊆ B' := by
+          intro B B' hB hB' hBL hB'L hBB x hx
+          have hxN := mem_Icc.1 (hB hx)
+          by_cases hxh : x ≤ hi
+          · have : x ∈ B ∩ Icc lo hi := mem_inter.2 ⟨hx, mem_Icc.2 ⟨hxN.1, hxh⟩⟩
+            rw [hBL, ← hB'L] at this
+            exact (mem_inter.1 this).1
+          · have : x ∈ B ∩ W := mem_inter.2 ⟨hx, by rw [hW, mem_Ioc]; omega⟩
+            rw [hBB] at this
+            exact (mem_inter.1 this).1
+        exact subset_antisymm (key A A' hA.1.1 hA'.1.1 hA.2 hA'.2 hAA)
+          (key A' A hA'.1.1 hA.1.1 hA'.2 hA.2 hAA.symm)
+    rw [card_powerset] at hinj
+    have hkk := card_sdiff_add_card_inter W (L + L)
+    rw [hWc] at hkk
+    have hwt : wt N L = (1 / 2 : ℝ) ^ ((W ∩ (L + L)).card) := by
+      unfold wt; rw [hsets]
+    have hcalc : (2 : ℝ) ^ lo * wt N L = 2 ^ ((W \ (L + L)).card) := by
+      rw [hwt, ← hkk, pow_add, mul_assoc, ← mul_pow]
+      norm_num
+    rw [hcalc]
+    exact_mod_cast hinj
+  calc _ = ((∑ L ∈ (Icc lo hi).powerset, (F.filter fun A => A ∩ Icc lo hi = L).card : ℕ) : ℝ) := by
+        rw [← hsplit]
+    _ = ∑ L ∈ (Icc lo hi).powerset, ((F.filter fun A => A ∩ Icc lo hi = L).card : ℝ) := by
+        push_cast; rfl
+    _ ≤ ∑ L ∈ (Icc lo hi).powerset, 2 ^ lo * wt N L := sum_le_sum hfiber
+    _ = _ := by rw [mul_sum]
+
 end TuriMath.CameronErdos.Lemmas.UpperThird
