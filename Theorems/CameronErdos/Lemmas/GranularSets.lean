@@ -148,3 +148,142 @@ lemma lab_add {M D : ℕ} (hM : 0 < M) (hD0 : 0 < D) (hD1 : D * M ≤ p) (hD2 : 
   · right; rw [this, hr, h]
 
 end TuriMath.CameronErdos.Lemmas
+
+namespace TuriMath.CameronErdos.Lemmas
+open Finset
+variable {p : ℕ} [NeZero p]
+
+/-- Number of `x ∈ X` with `z - x ∈ X'`. -/
+def repC (X X' : Finset (ZMod p)) (z : ZMod p) : ℕ := by
+  classical exact (X.filter fun x => z - x ∈ X').card
+
+/-- **Representation count, type 0.** If `(i+j) % M = k`, `z ∈ I_k` is at distance `w ≥ 2` above the
+bottom of `I_k`, then `z` has at least `w - 1` representations `z = x + y`, `x ∈ I_i`, `y ∈ I_j`. -/
+lemma repC_cell_ge0 {M D : ℕ} (hM : 0 < M) (hD0 : 0 < D) (hD1 : D * M ≤ p)
+    (hD2 : p < (D + 1) * M) {i j k : ℕ} (hi : i < M) (hj : j < M) (hk : k < M)
+    (hijk : (i + j) % M = k) {z : ZMod p} (hz : z ∈ cell p M k) {w : ℕ}
+    (hw : z.val = bnd p M k + w) (hw2 : 2 ≤ w) :
+    w - 1 ≤ repC (cell p M i) (cell p M j) z := by
+  classical
+  have hp : 0 < p := Nat.pos_of_ne_zero (NeZero.ne p)
+  obtain ⟨hz1, hz2⟩ := (mem_cell hM).1 hz
+  have hdk := bnd_succ_sub hM hD1 hD2 k
+  have hdi := bnd_succ_sub hM hD1 hD2 i
+  have hdj := bnd_succ_sub hM hD1 hD2 j
+  have hmono_i := bnd_mono (p := p) hM (Nat.le_succ i)
+  have hmono_j := bnd_mono (p := p) hM (Nat.le_succ j)
+  have hmono_k := bnd_mono (p := p) hM (Nat.le_succ k)
+  have hbi : bnd p M (i + 1) ≤ p := by
+    have := bnd_mono (p := p) hM (show i + 1 ≤ M from hi); rwa [bnd_M hM] at this
+  have hbj : bnd p M (j + 1) ≤ p := by
+    have := bnd_mono (p := p) hM (show j + 1 ≤ M from hj); rwa [bnd_M hM] at this
+  -- the relation between the boundaries
+  obtain ⟨c, hc⟩ : ∃ c, i + j = k + c * M := ⟨(i + j) / M, by
+    have := Nat.mod_add_div (i + j) M; rw [hijk] at this; linarith⟩
+  have hbm : bnd p M (i + j) = bnd p M k + c * p := by
+    rw [hc]; exact bnd_add_mul hM k c
+  have a1 := bnd_add_le (p := p) hM i j
+  have a2 := bnd_le_add (p := p) hM i j
+  have hmi := bnd_mono (p := p) hM (show i ≤ i + j by omega)
+  have hsub : (Finset.Ico 1 w).image (fun a => (((bnd p M i + a : ℕ)) : ZMod p)) ⊆
+      (cell p M i).filter fun x => z - x ∈ cell p M j := by
+    intro x hx
+    obtain ⟨a, ha, rfl⟩ := Finset.mem_image.1 hx
+    rw [Finset.mem_Ico] at ha
+    have hxv : ((bnd p M i + a : ℕ) : ZMod p).val = bnd p M i + a :=
+      ZMod.val_natCast_of_lt (by omega)
+    rw [Finset.mem_filter]
+    refine ⟨(mem_cell hM).2 ⟨by omega, by omega⟩, ?_⟩
+    -- compute `z - x`
+    set η := bnd p M i + bnd p M j - bnd p M (i + j) with hη
+    have hv0 : bnd p M j + (w - a - η) < bnd p M (j + 1) := by omega
+    have hzx : z - ((bnd p M i + a : ℕ) : ZMod p) = ((bnd p M j + (w - a - η) : ℕ) : ZMod p) := by
+      have hzz : z = ((bnd p M k + w : ℕ) : ZMod p) := by
+        rw [← hw]; exact (ZMod.natCast_zmod_val z).symm
+      rw [sub_eq_iff_eq_add, hzz]
+      have : bnd p M k + w + c * p = (bnd p M j + (w - a - η)) + (bnd p M i + a) := by omega
+      have h2 := congrArg (fun n : ℕ => (n : ZMod p)) this
+      simp only [Nat.cast_add, Nat.cast_mul, ZMod.natCast_self, mul_zero, add_zero] at h2
+      push_cast
+      rw [h2]
+    rw [hzx]
+    refine (mem_cell hM).2 ⟨?_, ?_⟩
+    · rw [ZMod.val_natCast_of_lt (by omega)]; omega
+    · rw [ZMod.val_natCast_of_lt (by omega)]; omega
+  have hcard : ((Finset.Ico 1 w).image (fun a => (((bnd p M i + a : ℕ)) : ZMod p))).card = w - 1 := by
+    rw [Finset.card_image_of_injOn, Nat.card_Ico]
+    intro a ha b hb hab
+    simp only [Finset.coe_Ico, Set.mem_Ico] at ha hb
+    have h1 : ((bnd p M i + a : ℕ) : ZMod p).val = bnd p M i + a := ZMod.val_natCast_of_lt (by omega)
+    have h2 : ((bnd p M i + b : ℕ) : ZMod p).val = bnd p M i + b := ZMod.val_natCast_of_lt (by omega)
+    have := congrArg ZMod.val hab
+    simp only at this
+    omega
+  calc w - 1 = _ := hcard.symm
+    _ ≤ _ := Finset.card_le_card hsub
+
+
+/-- **Representation count, type 1.** If `(i+j+1) % M = k`, `z ∈ I_k` is at distance `w ≥ 2` below the
+top of `I_k` (`z + 1 + w = bnd (k+1)`), then `z` has at least `w - 1` representations. -/
+lemma repC_cell_ge1 {M D : ℕ} (hM : 0 < M) (hD0 : 0 < D) (hD1 : D * M ≤ p)
+    (hD2 : p < (D + 1) * M) {i j k : ℕ} (hi : i < M) (hj : j < M) (hk : k < M)
+    (hijk : (i + j + 1) % M = k) {z : ZMod p} (hz : z ∈ cell p M k) {w : ℕ}
+    (hw : z.val + 1 + w = bnd p M (k + 1)) (hw2 : 2 ≤ w) :
+    w - 1 ≤ repC (cell p M i) (cell p M j) z := by
+  classical
+  have hp : 0 < p := Nat.pos_of_ne_zero (NeZero.ne p)
+  obtain ⟨hz1, hz2⟩ := (mem_cell hM).1 hz
+  have hdk := bnd_succ_sub hM hD1 hD2 k
+  have hdi := bnd_succ_sub hM hD1 hD2 i
+  have hdj := bnd_succ_sub hM hD1 hD2 j
+  have hmono_i := bnd_mono (p := p) hM (Nat.le_succ i)
+  have hmono_j := bnd_mono (p := p) hM (Nat.le_succ j)
+  have hmono_k := bnd_mono (p := p) hM (Nat.le_succ k)
+  have hbi : bnd p M (i + 1) ≤ p := by
+    have := bnd_mono (p := p) hM (show i + 1 ≤ M from hi); rwa [bnd_M hM] at this
+  have hbj : bnd p M (j + 1) ≤ p := by
+    have := bnd_mono (p := p) hM (show j + 1 ≤ M from hj); rwa [bnd_M hM] at this
+  obtain ⟨c, hc⟩ : ∃ c, i + 1 + (j + 1) = (k + 1) + c * M := ⟨(i + j + 1) / M, by
+    have := Nat.mod_add_div (i + j + 1) M; rw [hijk] at this; linarith⟩
+  have hbm : bnd p M (i + 1 + (j + 1)) = bnd p M (k + 1) + c * p := by
+    rw [hc]; exact bnd_add_mul hM (k + 1) c
+  have a1 := bnd_add_le (p := p) hM (i + 1) (j + 1)
+  have a2 := bnd_le_add (p := p) hM (i + 1) (j + 1)
+  have hsub : (Finset.Ico 1 w).image (fun a => (((bnd p M (i + 1) - 1 - a : ℕ)) : ZMod p)) ⊆
+      (cell p M i).filter fun x => z - x ∈ cell p M j := by
+    intro x hx
+    obtain ⟨a, ha, rfl⟩ := Finset.mem_image.1 hx
+    rw [Finset.mem_Ico] at ha
+    have hxv : ((bnd p M (i + 1) - 1 - a : ℕ) : ZMod p).val = bnd p M (i + 1) - 1 - a :=
+      ZMod.val_natCast_of_lt (by omega)
+    rw [Finset.mem_filter]
+    refine ⟨(mem_cell hM).2 ⟨by omega, by omega⟩, ?_⟩
+    set η := bnd p M (i + 1) + bnd p M (j + 1) - bnd p M (i + 1 + (j + 1)) with hη
+    have hzx : z - ((bnd p M (i + 1) - 1 - a : ℕ) : ZMod p) =
+        ((bnd p M (j + 1) - η - (w - a) : ℕ) : ZMod p) := by
+      have hzz : z = ((z.val : ℕ) : ZMod p) := (ZMod.natCast_zmod_val z).symm
+      rw [sub_eq_iff_eq_add, hzz]
+      have : z.val + c * p = (bnd p M (j + 1) - η - (w - a)) + (bnd p M (i + 1) - 1 - a) := by omega
+      have h2 := congrArg (fun n : ℕ => (n : ZMod p)) this
+      simp only [Nat.cast_add, Nat.cast_mul, ZMod.natCast_self, mul_zero, add_zero] at h2
+      rw [h2]
+    rw [hzx]
+    refine (mem_cell hM).2 ⟨?_, ?_⟩
+    · rw [ZMod.val_natCast_of_lt (by omega)]; omega
+    · rw [ZMod.val_natCast_of_lt (by omega)]; omega
+  have hcard : ((Finset.Ico 1 w).image (fun a => (((bnd p M (i + 1) - 1 - a : ℕ)) : ZMod p))).card
+      = w - 1 := by
+    rw [Finset.card_image_of_injOn, Nat.card_Ico]
+    intro a ha b hb hab
+    simp only [Finset.coe_Ico, Set.mem_Ico] at ha hb
+    have h1 : ((bnd p M (i + 1) - 1 - a : ℕ) : ZMod p).val = bnd p M (i + 1) - 1 - a :=
+      ZMod.val_natCast_of_lt (by omega)
+    have h2 : ((bnd p M (i + 1) - 1 - b : ℕ) : ZMod p).val = bnd p M (i + 1) - 1 - b :=
+      ZMod.val_natCast_of_lt (by omega)
+    have := congrArg ZMod.val hab
+    simp only at this
+    omega
+  calc w - 1 = _ := hcard.symm
+    _ ≤ _ := Finset.card_le_card hsub
+
+end TuriMath.CameronErdos.Lemmas
