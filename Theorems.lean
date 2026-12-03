@@ -24,3 +24,5 @@ import Theorems.CameronErdos.Lemmas.Prop7.Small
 import Theorems.CameronErdos.Lemmas.Prop7.Endpoints
 import Theorems.CameronErdos.Lemmas.Prop7.Main
 import Theorems.CameronErdos.Lemmas.Prop12
+import Theorems.CameronErdos.Lemmas.UpperThirdChain
+import Theorems.CameronErdos.Lemmas.UpperThird
