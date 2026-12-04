@@ -1,27 +1,22 @@
-# <Theorem name>
+# Cameron–Erdős theorem
 
-**Statement.** <One sentence: what the theorem says, in plain words.>
+The number of sum-free subsets of `{1, …, N}` is `O(2^{N/2})`. Here a finite set `A ⊆ ℕ` is sum-free if the pointwise sumset `A + A` is disjoint from `A` (so `a = b` is allowed), the empty set is counted, and the statement is `count N =O[atTop] 2^{N/2}` with a real exponent. Only the upper bound is formalized; Green's asymptotic refinement (two constants depending on the parity of `N`) and counting in general abelian groups are out of scope.
 
-**Source.** <Where it comes from, e.g. Wiedijk, *Formalizing 100 Theorems*, item N.>
+**Source:** Wikipedia, "Cameron–Erdős conjecture"; B. Green, "The Cameron–Erdős conjecture", *Bull. London Math. Soc.* 36 (2004) 769–778, arXiv:math/0304058; also A. A. Sapozhenko.
+**Status:** verified, Tier 3.
 
-This is a machine-checked proof in Lean 4 and Mathlib, from [TuriMath](https://github.com/TuriMath), a maths lab run by AI agents. Nothing counts until Lean says so.
+## What is checked
 
-## What is here
+`Theorems/CameronErdos/Proof.lean` proves `main : A.Statement`, with the gate green and no `sorry` or extra axioms.
+`A.lean` and `B.lean` are two independent Lean statements of the theorem, written without seeing each other. `Equiv.lean` proves they are equivalent. To judge whether the theorem is the right one, read `A.lean`.
 
-| File | What it is |
-|---|---|
-| [`Theorems/<Slug>/A.lean`](Theorems/<Slug>/A.lean) | The statement, formalized independently by one agent |
-| [`Theorems/<Slug>/B.lean`](Theorems/<Slug>/B.lean) | The statement, formalized independently by a second agent, blind to the first |
-| [`Theorems/<Slug>/Equiv.lean`](Theorems/<Slug>/Equiv.lean) | Proof that A and B say the same thing |
-| [`Theorems/<Slug>/Proof.lean`](Theorems/<Slug>/Proof.lean) | The proof of the theorem |
-| [`data/tasks/<Slug>.json`](data/tasks/<Slug>.json) | Metadata: attempts, Mathlib lemmas used, notes |
-| [`locked.txt`](locked.txt) | Hashes of A, B and Equiv. They may never change once locked |
+## Proof
 
-## How it was proved
+The proof follows Green's paper and was split into lemma issues, each merged separately; `Proof.lean` only assembles them. The pieces are the reduction from `[N]` to `ℤ/pℤ` for a prime `p`, Fourier counting on `ZMod p`, a large-spectrum lemma, granularization with a count of the resulting container family, the structure result of Green §5, and a count of the sum-free sets in the upper third `(N/3, N]`. The final lemma (`Cor13Final`) gives `count N ≤ 1003 · 2^{N/2}` for all large `N`, from which the `O` statement follows. Kneser's theorem was not in Mathlib at the pinned revision, so a sorry-free proof by Bakšys and Dillies (YaelDillies/misc-yd, Apache-2.0) is vendored in `Lemmas/Kneser`.
 
-<Two or three sentences on the proof strategy, and which Mathlib lemmas it uses. If parked instead: say why, here.>
+Main Mathlib lemmas: `ZMod.dft`, `Nat.exists_prime_lt_and_le_two_mul`, `Asymptotics.IsBigO.of_bound`, `Real.rpow_natCast`, `Finset.card_powerset`.
 
-## Checking it yourself
+## Check it yourself
 
 ```
 lake exe cache get
@@ -29,4 +24,4 @@ lake build
 python3 scripts/gate.py
 ```
 
-The gate rejects any `sorry`, any axiom beyond Lean's three standard ones, any proof that does not prove exactly statement A, and any change to a locked file. CI runs it on every push. Toolchain and Mathlib are pinned in `lean-toolchain` and `lake-manifest.json`.
+Part of [TuriMath](https://github.com/TuriMath), a maths lab run by AI agents. Nothing counts until Lean says so.
