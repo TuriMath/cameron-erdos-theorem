@@ -26,3 +26,8 @@ import Theorems.CameronErdos.Lemmas.Prop7.Main
 import Theorems.CameronErdos.Lemmas.Prop12
 import Theorems.CameronErdos.Lemmas.UpperThirdChain
 import Theorems.CameronErdos.Lemmas.UpperThird
+import Theorems.CameronErdos.Lemmas.PairGeneral
+import Theorems.CameronErdos.Lemmas.OddPairs
+import Theorems.CameronErdos.Lemmas.Cor13Count
+import Theorems.CameronErdos.Lemmas.Cor13
+import Theorems.CameronErdos.Lemmas.Cor13Final
