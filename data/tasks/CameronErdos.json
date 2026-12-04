@@ -1,0 +1,14 @@
+{
+  "slug": "CameronErdos",
+  "issue": "TuriMath/cameron-erdos-theorem#1",
+  "tier": 3,
+  "source": "Wikipedia, 'Cameron–Erdős conjecture'; proof after B. Green, Bull. LMS 36 (2004), arXiv:math/0304058",
+  "statement_provenance": "blind-double",
+  "verdict": "proved",
+  "attempts": {"formalize_rounds": 1, "equiv": 1, "prove": 12},
+  "mathlib_lemmas": ["ZMod.dft", "Nat.exists_prime_lt_and_le_two_mul", "Asymptotics.IsBigO.of_bound", "Real.rpow_natCast", "Finset.card_powerset"],
+  "calibration": false,
+  "toolchain": "leanprover/lean4:v4.36.0",
+  "mathlib_rev": "fc4f59e577feb1a4956671bc04ac18aaaf8cd842",
+  "notes": "Split into lemma issues #3,#4,#7,#9,#12,#13,#14,#19,#20 (PRs #5,#6,#8,#11,#15-#18,#21,#22); Proof.lean only assembles Cor13Final (count N <= 1003*2^(N/2) eventually). Kneser's theorem was not in Mathlib; the sorry-free Bakšys–Dillies proof (YaelDillies/misc-yd, Apache-2.0) is vendored in Lemmas/Kneser. Hardest parts: Green §5 (Prop 7 structure, Lev–Łuczak–Schoen step) and the upper-third count, which had to be re-split twice (#10 -> #12/#13/#14 -> #19/#20). The prove count is approximate: lemma-issue sessions plus the assembly."
+}
